@@ -1,0 +1,5 @@
+# Retrospective reconstruction checkpoints
+
+These entries are generated curriculum labels, not contemporaneous work reports.
+
+- 1: 2023-04-01T14:40:40+02:00 · reconstructed snapshot checkpoint
