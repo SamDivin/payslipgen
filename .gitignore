@@ -6,3 +6,6 @@ coverage/
 .env*
 !.env.example
 .local-data/
+.expo/
+mobile/android-export/
+**/.expo/
