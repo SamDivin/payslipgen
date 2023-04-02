@@ -2,3 +2,5 @@
 **/.next
 **/.expo
 **/android-export
+.git
+.local-data
