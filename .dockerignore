@@ -4,3 +4,5 @@
 **/android-export
 .git
 .local-data
+.env*
+*.tsbuildinfo
