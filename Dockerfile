@@ -7,3 +7,6 @@ RUN npm ci --no-audit --no-fund
 COPY . .
 RUN npm run build && npm run typecheck && mkdir -p .local-data && chown -R node:node .local-data
 ENV PORT=4016
+EXPOSE 4016
+USER node
+CMD ["npm","start"]
