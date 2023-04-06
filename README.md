@@ -40,3 +40,18 @@ The API uses scrypt-hashed **seeded demo identities**, opaque one-hour sessions,
 Without configuration, PGlite runs an ephemeral embedded PostgreSQL database. Set `DATABASE_PATH` to a writable directory for persistent PGlite, or `DATABASE_URL` for the real PostgreSQL adapter (`pg.Pool`, bounded connections, BEGIN/COMMIT/ROLLBACK and SQL row/table locks). The same integration suites were run against embedded PGlite **and a real PostgreSQL 17.12 instance**. Use a dedicated database per service. Do not point destructive test fixtures at production data.
 
 The Compose manifest provides PostgreSQL 17 with a named data volume, a readiness check and this service. It requires a URL-safe `DB_PASSWORD` in your shell. Container execution itself was not tested in this sandbox. Use `DEMO_AUTH_ENABLED=true` explicitly to allow seeded demo auth when NODE_ENV is production; real production use still requires a real identity provider, least-privilege database roles, retention/backup policy, monitoring, TLS and an independent security review.
+
+## Verification
+
+```sh
+npm run build
+npm run typecheck
+npm test
+# Optional: uses CREATE/DROP DATABASE privileges on a local test server only:
+ADMIN_DATABASE_URL=postgresql://user:password@localhost:5432/postgres npm run test:postgres
+npm audit --audit-level=moderate
+```
+
+`test:postgres` creates a uniquely named temporary database, runs the suite against it, then drops it. Domain tests do not validate regulatory certification, scale or production identity integration. PostgreSQL triggers reject application-level UPDATE/DELETE operations but do not defend against a database owner altering triggers or truncating tables.
+
+Git dates in this curriculum are retrospective reconstructions, not contemporaneous work records. Intermediate prefix snapshots may not build. GitHub Issue and PR events use real server-assigned dates.
