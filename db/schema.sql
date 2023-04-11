@@ -7,3 +7,13 @@ CREATE TABLE IF NOT EXISTS employees (
 CREATE TABLE IF NOT EXISTS payroll_runs (
  id TEXT PRIMARY KEY,period TEXT NOT NULL UNIQUE,pay_date DATE NOT NULL,tax_version_id TEXT NOT NULL REFERENCES tax_versions(id),
  status TEXT NOT NULL DEFAULT 'DRAFT' CHECK(status IN('DRAFT','FINALIZED')),created_at TIMESTAMPTZ NOT NULL DEFAULT now(),finalized_at TIMESTAMPTZ
+);
+CREATE TABLE IF NOT EXISTS payslips (
+ id TEXT PRIMARY KEY,run_id TEXT NOT NULL REFERENCES payroll_runs(id),employee_id TEXT NOT NULL REFERENCES employees(id),snapshot JSONB NOT NULL,snapshot_sha256 TEXT NOT NULL,UNIQUE(run_id,employee_id)
+);
+CREATE TABLE IF NOT EXISTS request_keys (key TEXT PRIMARY KEY,payload_hash TEXT NOT NULL,response JSONB NOT NULL);
+CREATE OR REPLACE FUNCTION immutable_tax_version() RETURNS TRIGGER LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'TAX_VERSION_IMMUTABLE'; END; $$;
+DROP TRIGGER IF EXISTS tax_version_no_mutation ON tax_versions;
+CREATE TRIGGER tax_version_no_mutation BEFORE UPDATE OR DELETE ON tax_versions FOR EACH ROW EXECUTE FUNCTION immutable_tax_version();
+CREATE OR REPLACE FUNCTION protect_finalized_run() RETURNS TRIGGER LANGUAGE plpgsql AS $$
+BEGIN
