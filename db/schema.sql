@@ -17,3 +17,12 @@ DROP TRIGGER IF EXISTS tax_version_no_mutation ON tax_versions;
 CREATE TRIGGER tax_version_no_mutation BEFORE UPDATE OR DELETE ON tax_versions FOR EACH ROW EXECUTE FUNCTION immutable_tax_version();
 CREATE OR REPLACE FUNCTION protect_finalized_run() RETURNS TRIGGER LANGUAGE plpgsql AS $$
 BEGIN
+ IF OLD.status='FINALIZED' THEN RAISE EXCEPTION 'FINALIZED_PERIOD_LOCKED'; END IF;
+ IF TG_OP='DELETE' THEN RETURN OLD; END IF;
+ RETURN NEW;
+END; $$;
+DROP TRIGGER IF EXISTS payroll_run_lock ON payroll_runs;
+CREATE TRIGGER payroll_run_lock BEFORE UPDATE OR DELETE ON payroll_runs FOR EACH ROW EXECUTE FUNCTION protect_finalized_run();
+CREATE OR REPLACE FUNCTION protect_finalized_slip() RETURNS TRIGGER LANGUAGE plpgsql AS $$
+DECLARE rid TEXT; BEGIN
+ IF TG_OP='INSERT' THEN rid=NEW.run_id; ELSE rid=OLD.run_id; END IF;
