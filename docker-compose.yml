@@ -1,0 +1,7 @@
+services:
+  postgres:
+    image: postgres:17-bookworm
+    environment:
+      POSTGRES_USER: progression
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Set a URL-safe DB_PASSWORD}
+      POSTGRES_DB: payslipgen
