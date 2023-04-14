@@ -12,3 +12,10 @@ services:
       interval: 5s
       timeout: 3s
       retries: 10
+  app:
+    build: .
+    ports: ["4016:4016"]
+    environment:
+      PORT: "4016"
+      DATABASE_URL: postgresql://progression:${DB_PASSWORD}@postgres:5432/payslipgen
+      NODE_ENV: production
