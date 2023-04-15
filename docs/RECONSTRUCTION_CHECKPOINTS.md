@@ -38,3 +38,7 @@ These entries are generated curriculum labels, not contemporaneous work reports.
 - 34: 2023-04-12T13:59:36+02:00 · reconstructed snapshot checkpoint
 - 35: 2023-04-12T15:29:19+02:00 · reconstructed snapshot checkpoint
 - 36: 2023-04-14T09:58:39+02:00 · reconstructed snapshot checkpoint
+- 37: 2023-04-14T10:12:18+02:00 · reconstructed snapshot checkpoint
+- 38: 2023-04-14T10:48:03+02:00 · reconstructed snapshot checkpoint
+- 39: 2023-04-14T10:58:01+02:00 · reconstructed snapshot checkpoint
+- 40: 2023-04-15T19:41:01+02:00 · reconstructed snapshot checkpoint

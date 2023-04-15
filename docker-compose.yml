@@ -19,3 +19,11 @@ services:
       PORT: "4016"
       DATABASE_URL: postgresql://progression:${DB_PASSWORD}@postgres:5432/payslipgen
       NODE_ENV: production
+      DEMO_AUTH_ENABLED: "true"
+      DEMO_PASSWORD: ${DEMO_PASSWORD:-demo-progress2023}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    init: true
+volumes:
+  database:
