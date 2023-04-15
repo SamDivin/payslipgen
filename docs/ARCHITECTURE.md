@@ -33,3 +33,15 @@ The Compose manifest provides PostgreSQL 17 with a named data volume, a readines
 npm run build
 npm run typecheck
 npm test
+# Optional: uses CREATE/DROP DATABASE privileges on a local test server only:
+ADMIN_DATABASE_URL=postgresql://user:password@localhost:5432/postgres npm run test:postgres
+npm audit --audit-level=moderate
+```
+
+`test:postgres` creates a uniquely named temporary database, runs the suite against it, then drops it. Domain tests do not validate regulatory certification, scale or production identity integration. PostgreSQL triggers reject application-level UPDATE/DELETE operations but do not defend against a database owner altering triggers or truncating tables.
+
+Git dates in this curriculum are retrospective reconstructions, not contemporaneous work records. Intermediate prefix snapshots may not build. GitHub Issue and PR events use real server-assigned dates.
+
+## Migration and privilege boundary
+
+The checked-in SQL uses idempotent CREATE statements and trigger replacements; it is a baseline schema, not a versioned migration runner. Apply schema changes through a reviewed migration workflow for durable production data. The provided database connection owns its demo schema; least-privilege role separation and off-system audit retention remain deployment work.
