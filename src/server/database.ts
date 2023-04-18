@@ -9,3 +9,7 @@ export async function openDatabase():Promise<Database>{
     const api=adapt(pool);
     return {...api,transaction:async fn=>{const client=await pool.connect();try{await client.query('BEGIN');const value=await fn(adapt(client));await client.query('COMMIT');return value;}catch(e){await client.query('ROLLBACK');throw e;}finally{client.release();}},close:()=>pool.end()};
   }
+  const db=new PGlite(process.env.DATABASE_PATH||undefined);
+  await db.waitReady;
+  return {query:async<T>(sql:string,params?:unknown[])=>({rows:(await db.query(sql,params)).rows as T[]}),exec:(sql:string)=>db.exec(sql),transaction:fn=>db.transaction(tx=>fn(tx as Tx)),close:()=>db.close()};
+}
