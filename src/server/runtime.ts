@@ -58,3 +58,23 @@ export async function runtime(options:{db:Database;root:string;slug:string;users
     if(!['GET','HEAD'].includes(req.method)){
       const origin=req.headers.origin;if(origin&&origin!==`${req.headers['x-forwarded-proto']??req.protocol}://${req.get('host')}`)fail(403,'ORIGIN_REJECTED');
       if(!req.headers.authorization&&req.get('X-Requested-With')!=='progression')fail(403,'CSRF_HEADER_REQUIRED');
+    }
+    const user=await authenticate(tokenFrom(req));
+    if(!route.roles?.includes('PUBLIC')&&!user)fail(401,'AUTHENTICATION_REQUIRED');
+    if(route.roles&&!route.roles.includes('PUBLIC')&&!route.roles.includes(user!.role))fail(403,'ROLE_FORBIDDEN');
+    const value=await route.handle({req,res,user:user??{id:'anonymous',name:'Anonymous',role:'PUBLIC'}});
+    if(!res.headersSent)res.json(value??{});
+   }catch(error){if(res.headersSent)return;if(error instanceof DomainError){res.status(error.status).json({error:error.code});}else if(error instanceof ZodError){res.status(400).json({error:'VALIDATION_ERROR',issues:error.issues});}else{console.error(slug,error instanceof Error?error.message:'Unhandled error');res.status(500).json({error:'INTERNAL_ERROR'});}}
+  },writable:true,configurable:true});
+  const descriptor=Object.getOwnPropertyDescriptor(ApiController.prototype,name)!;
+  decorators[route.method](route.path)(ApiController.prototype,name,descriptor);Req()(ApiController.prototype,name,0);Res()(ApiController.prototype,name,1);
+ });
+ Controller('api')(ApiController);
+ class ApplicationModule{}Module({controllers:[ApiController]})(ApplicationModule);
+ const nest=await NestFactory.create(ApplicationModule,{logger:false});
+ const exportDir=path.join(root,'web-export');
+ let hashes:string[]=[];const index=path.join(exportDir,'index.html');if(fs.existsSync(index)){const html=fs.readFileSync(index,'utf8');hashes=[...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/g)].filter(m=>m[1]).map(m=>`'sha256-${crypto.createHash('sha256').update(m[1]).digest('base64')}'`);}
+ nest.use((req:Request,res:Response,next:()=>void)=>{res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('Referrer-Policy','same-origin');res.setHeader('X-Correlation-Id',crypto.randomUUID());res.setHeader('Content-Security-Policy',`default-src 'self'; script-src 'self' ${hashes.join(' ')}; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; font-src 'self'; frame-ancestors 'self'; base-uri 'self'; object-src 'none'`);next();});
+ nest.use(express.static(exportDir));await nest.init();const app=nest.getHttpAdapter().getInstance();app.disable('x-powered-by');
+ return {app,nest,authenticate,tokenFrom,dispose:async()=>{await nest.close();await db.close();}};
+}
