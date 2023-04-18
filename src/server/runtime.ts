@@ -18,3 +18,23 @@ export async function audit(db:Tx,user:Principal,event:string,detail:unknown){aw
 export async function authTables(db:Database){await db.exec(`
 CREATE TABLE IF NOT EXISTS demo_users (id TEXT PRIMARY KEY,name TEXT NOT NULL,role TEXT NOT NULL,salt TEXT NOT NULL,password_hash TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS auth_sessions (token_hash TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES demo_users(id),expires_at TIMESTAMPTZ NOT NULL);
+CREATE TABLE IF NOT EXISTS activity (id TEXT PRIMARY KEY,seq BIGSERIAL,actor TEXT NOT NULL,event TEXT NOT NULL,detail JSONB NOT NULL,created_at TIMESTAMPTZ NOT NULL DEFAULT now());
+CREATE OR REPLACE FUNCTION activity_immutable() RETURNS TRIGGER LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'AUDIT_IMMUTABLE'; END; $$;
+DROP TRIGGER IF EXISTS activity_no_mutation ON activity;
+CREATE TRIGGER activity_no_mutation BEFORE UPDATE OR DELETE ON activity FOR EACH ROW EXECUTE FUNCTION activity_immutable();
+`);}
+export async function runtime(options:{db:Database;root:string;slug:string;users:Principal[];routes:Route[]}){
+ const {db,root,slug,users}=options;const prefix='/apps/'+slug;
+ if(process.env.NODE_ENV==='production'&&process.env.DEMO_AUTH_ENABLED!=='true')throw Error('Configure real identity or explicitly enable demo authentication for this showcase.');
+ await authTables(db);
+ const password=process.env.DEMO_PASSWORD||'demo-progress2023';
+ for(const user of users){const salt=crypto.randomBytes(16).toString('hex');const digest=crypto.scryptSync(password,salt,32).toString('hex');await db.query('INSERT INTO demo_users (id,name,role,salt,password_hash) VALUES ($1,$2,$3,$4,$5) ON CONFLICT(id) DO NOTHING',[user.id,user.name,user.role,salt,digest]);}
+ async function authenticate(raw:string|undefined):Promise<Principal|null>{
+  if(!raw)return null;const q=await db.query<Principal>(`SELECT u.id,u.name,u.role FROM auth_sessions s JOIN demo_users u ON u.id=s.user_id WHERE s.token_hash=$1 AND s.expires_at>now()`,[hash(raw)]);return q.rows[0]??null;
+ }
+ function tokenFrom(req:Request){const bearer=req.headers.authorization?.match(/^Bearer (\S+)$/)?.[1];if(bearer)return bearer;return req.headers.cookie?.split(';').map(x=>x.trim()).find(x=>x.startsWith(slug+'_session='))?.split('=')[1];}
+ const attempts=new Map<string,{count:number;until:number}>();
+ const routes:Route[]=[
+  {method:'GET',path:'health',roles:['PUBLIC'],handle:async()=>({status:'ok',service:slug,framework:'NestJS 11',database:process.env.DATABASE_URL?'PostgreSQL':'PGlite PostgreSQL'})},
+  {method:'POST',path:'session',roles:['PUBLIC'],handle:async({req,res})=>{
+    const key=req.ip??'local', now=Date.now();let bucket=attempts.get(key);if(!bucket||bucket.until<now){bucket={count:0,until:now+60000};attempts.set(key,bucket);}if(++bucket.count>30)fail(429,'LOGIN_RATE_LIMIT');
