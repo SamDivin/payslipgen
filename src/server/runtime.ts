@@ -38,3 +38,23 @@ export async function runtime(options:{db:Database;root:string;slug:string;users
   {method:'GET',path:'health',roles:['PUBLIC'],handle:async()=>({status:'ok',service:slug,framework:'NestJS 11',database:process.env.DATABASE_URL?'PostgreSQL':'PGlite PostgreSQL'})},
   {method:'POST',path:'session',roles:['PUBLIC'],handle:async({req,res})=>{
     const key=req.ip??'local', now=Date.now();let bucket=attempts.get(key);if(!bucket||bucket.until<now){bucket={count:0,until:now+60000};attempts.set(key,bucket);}if(++bucket.count>30)fail(429,'LOGIN_RATE_LIMIT');
+    const {userId,password:submitted,channel}=req.body??{};if(typeof userId!=='string'||typeof submitted!=='string'||submitted.length>128)fail(400,'INVALID_LOGIN');
+    const q=await db.query<Principal&{salt:string;password_hash:string}>('SELECT * FROM demo_users WHERE id=$1',[userId]);const user=q.rows[0];
+    if(!user||!crypto.timingSafeEqual(crypto.scryptSync(submitted,user.salt,32),Buffer.from(user.password_hash,'hex')))fail(401,'INVALID_LOGIN');
+    const token=crypto.randomBytes(32).toString('hex');await db.query("INSERT INTO auth_sessions (token_hash,user_id,expires_at) VALUES ($1,$2,now()+interval '1 hour')",[hash(token),user.id]);
+    res.cookie(slug+'_session',token,{httpOnly:true,sameSite:'strict',secure:req.secure||req.headers['x-forwarded-proto']==='https',path:prefix,maxAge:3600000});
+    return {user:{id:user.id,name:user.name,role:user.role},...(channel==='mobile'?{token}:{})};
+  }},
+  {method:'GET',path:'me',handle:async({user})=>({user})},
+  {method:'DELETE',path:'session',handle:async({req,res})=>{await db.query('DELETE FROM auth_sessions WHERE token_hash=$1',[hash(tokenFrom(req)||'')]);res.clearCookie(slug+'_session',{path:prefix});return {signedOut:true};}},
+  ...options.routes,
+ ];
+ class ApiController {}
+ const decorators={GET:Get,POST:Post,PATCH:Patch,DELETE:Delete};
+ routes.forEach((route,index)=>{
+  const name='route'+index;
+  Object.defineProperty(ApiController.prototype,name,{value:async function(req:Request,res:Response){
+   try{
+    if(!['GET','HEAD'].includes(req.method)){
+      const origin=req.headers.origin;if(origin&&origin!==`${req.headers['x-forwarded-proto']??req.protocol}://${req.get('host')}`)fail(403,'ORIGIN_REJECTED');
+      if(!req.headers.authorization&&req.get('X-Requested-With')!=='progression')fail(403,'CSRF_HEADER_REQUIRED');
