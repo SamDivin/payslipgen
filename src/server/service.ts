@@ -15,3 +15,11 @@ export async function createService(injected?:Database){
   await tx.query('LOCK TABLE tax_versions IN SHARE ROW EXCLUSIVE MODE');
   const latest=await tx.query<{effective_from:string}>(`SELECT effective_from::text FROM tax_versions ORDER BY effective_from DESC LIMIT 1`);
   if(latest.rows[0]&&d.effectiveFrom<=latest.rows[0].effective_from)fail(409,'RULE_VERSION_MUST_BE_APPEND_ONLY');
+  const id=uid('tax');await tx.query('INSERT INTO tax_versions (id,effective_from,label,rules) VALUES ($1,$2,$3,$4)',[id,d.effectiveFrom,d.label,JSON.stringify(d.rules)]);await audit(tx,user,'TAX_VERSION_PUBLISHED',{id,effectiveFrom:d.effectiveFrom});return {id};});}},
+ {method:'POST',path:'runs',roles:['ADMIN','PAYROLL'],handle:async({req,user})=>{const d=RunSchema.parse(req.body);const key=z.string().min(8).max(100).parse(req.get('Idempotency-Key'));const digest=hash(JSON.stringify(d));return db.transaction(async tx=>{
+  await tx.query('LOCK TABLE request_keys IN SHARE ROW EXCLUSIVE MODE');await tx.query('LOCK TABLE tax_versions IN SHARE MODE');
+  const replay=await tx.query<{payload_hash:string;response:unknown}>('SELECT * FROM request_keys WHERE key=$1',[key]);if(replay.rows[0]){if(replay.rows[0].payload_hash!==digest)fail(409,'IDEMPOTENCY_PAYLOAD_MISMATCH');return replay.rows[0].response;}
+  if((await tx.query('SELECT id FROM payroll_runs WHERE period=$1',[d.period])).rows.length)fail(409,'PERIOD_ALREADY_EXISTS');
+  const vr=await tx.query<{id:string;rules:Rules;effective_from:string;label:string}>('SELECT id,rules,label,effective_from::text FROM tax_versions WHERE effective_from<=$1::date ORDER BY effective_from DESC LIMIT 1',[d.payDate]);const version=vr.rows[0];if(!version)fail(422,'NO_RULE_VERSION_FOR_PAY_DATE');
+  const runId=uid('run');await tx.query('INSERT INTO payroll_runs (id,period,pay_date,tax_version_id) VALUES ($1,$2,$3,$4)',[runId,d.period,d.payDate,version.id]);
+  const employees=await tx.query<{id:string;name:string;team:string;gross_rwf:string}>('SELECT *,gross_rwf::text FROM employees ORDER BY id');
