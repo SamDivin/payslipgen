@@ -12,3 +12,8 @@ def calculate(gross, rules):
         if band['upTo'] is not None:
             previous = Decimal(band['upTo'])
     rnd = lambda v: v.quantize(Decimal('1'), rounding=ROUND_HALF_EVEN)
+    tax, pension = rnd(tax), rnd(g*Decimal(rules['employeePensionRate']))
+    return {'grossRwf':str(g),'incomeTaxRwf':str(tax),'employeePensionRwf':str(pension),'employerPensionRwf':str(rnd(g*Decimal(rules['employerPensionRate']))),'netRwf':str(g-tax-pension)}
+
+if __name__ == '__main__':
+    print(json.dumps([calculate(x['gross'],x['rules']) for x in json.load(sys.stdin)]))
