@@ -2,3 +2,7 @@ import Decimal from 'decimal.js';
 import { z } from 'zod';
 Decimal.set({precision:40,rounding:Decimal.ROUND_HALF_EVEN});
 export const RulesSchema=z.object({bands:z.array(z.object({upTo:z.string().regex(/^\d+$/).nullable(),rate:z.string().regex(/^(0(\.\d+)?|1(\.0+)?)$/)}).strict()).min(1).max(12),employeePensionRate:z.string().regex(/^0(\.\d+)?$/),employerPensionRate:z.string().regex(/^0(\.\d+)?$/)}).strict().superRefine((r,c)=>{let prev=new Decimal(-1);r.bands.forEach((b,i)=>{if(b.upTo===null){if(i!==r.bands.length-1)c.addIssue({code:'custom',message:'Only final band may be unbounded'});}else{if(new Decimal(b.upTo).lte(prev))c.addIssue({code:'custom',message:'Bands must increase'});prev=new Decimal(b.upTo);}});if(Decimal.max(...r.bands.map(b=>new Decimal(b.rate))).plus(r.employeePensionRate).gt(1))c.addIssue({code:'custom',message:'Tax and employee pension cannot exceed gross'});if(r.bands.at(-1)?.upTo!==null)c.addIssue({code:'custom',message:'Final band must be unbounded'});});
+export type Rules=z.infer<typeof RulesSchema>;
+export const DEMO_RULES_A:Rules={bands:[{upTo:'60000',rate:'0'},{upTo:'100000',rate:'0.10'},{upTo:'200000',rate:'0.20'},{upTo:null,rate:'0.30'}],employeePensionRate:'0.03',employerPensionRate:'0.05'};
+export const DEMO_RULES_B:Rules={bands:[{upTo:'100000',rate:'0'},{upTo:'200000',rate:'0.15'},{upTo:'400000',rate:'0.25'},{upTo:null,rate:'0.30'}],employeePensionRate:'0.04',employerPensionRate:'0.06'};
+export function calculate(grossText:string,rules:Rules){
