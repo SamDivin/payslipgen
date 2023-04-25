@@ -6,3 +6,7 @@ export type Rules=z.infer<typeof RulesSchema>;
 export const DEMO_RULES_A:Rules={bands:[{upTo:'60000',rate:'0'},{upTo:'100000',rate:'0.10'},{upTo:'200000',rate:'0.20'},{upTo:null,rate:'0.30'}],employeePensionRate:'0.03',employerPensionRate:'0.05'};
 export const DEMO_RULES_B:Rules={bands:[{upTo:'100000',rate:'0'},{upTo:'200000',rate:'0.15'},{upTo:'400000',rate:'0.25'},{upTo:null,rate:'0.30'}],employeePensionRate:'0.04',employerPensionRate:'0.06'};
 export function calculate(grossText:string,rules:Rules){
+ const gross=new Decimal(grossText);if(!gross.isInteger()||gross.lt(0)||gross.gt('999999999999'))throw Error('Invalid gross');
+ let previous=new Decimal(0),tax=new Decimal(0);const bands:{taxable:string;rate:string;tax:string}[]=[];
+ for(const band of rules.bands){const top=band.upTo===null?gross:Decimal.min(gross,band.upTo);const taxable=Decimal.max(0,top.minus(previous));const amount=taxable.mul(band.rate);tax=tax.add(amount);bands.push({taxable:taxable.toFixed(0),rate:band.rate,tax:amount.toFixed(4)});if(band.upTo!==null)previous=new Decimal(band.upTo);}
+ const incomeTax=tax.toDecimalPlaces(0),pension=gross.mul(rules.employeePensionRate).toDecimalPlaces(0),employerPension=gross.mul(rules.employerPensionRate).toDecimalPlaces(0),net=gross.minus(incomeTax).minus(pension);
