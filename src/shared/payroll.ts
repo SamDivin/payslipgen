@@ -10,3 +10,8 @@ export function calculate(grossText:string,rules:Rules){
  let previous=new Decimal(0),tax=new Decimal(0);const bands:{taxable:string;rate:string;tax:string}[]=[];
  for(const band of rules.bands){const top=band.upTo===null?gross:Decimal.min(gross,band.upTo);const taxable=Decimal.max(0,top.minus(previous));const amount=taxable.mul(band.rate);tax=tax.add(amount);bands.push({taxable:taxable.toFixed(0),rate:band.rate,tax:amount.toFixed(4)});if(band.upTo!==null)previous=new Decimal(band.upTo);}
  const incomeTax=tax.toDecimalPlaces(0),pension=gross.mul(rules.employeePensionRate).toDecimalPlaces(0),employerPension=gross.mul(rules.employerPensionRate).toDecimalPlaces(0),net=gross.minus(incomeTax).minus(pension);
+ if(net.lt(0))throw Error('Deductions exceed gross');
+ return {grossRwf:gross.toFixed(0),incomeTaxRwf:incomeTax.toFixed(0),employeePensionRwf:pension.toFixed(0),employerPensionRwf:employerPension.toFixed(0),netRwf:net.toFixed(0),bands};
+}
+
+export function canonical(value:unknown):string { if(value===null||typeof value!=='object')return JSON.stringify(value);if(Array.isArray(value))return '['+value.map(canonical).join(',')+']';return '{'+Object.keys(value).sort().map(k=>JSON.stringify(k)+':'+canonical((value as Record<string,unknown>)[k])).join(',')+'}'; }
