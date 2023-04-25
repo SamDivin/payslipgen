@@ -23,3 +23,16 @@ describe('Version-pinned payroll lifecycle',()=>{
   const reply=await request(host).post(base+'/versions').set('Authorization','Bearer '+login.body.token).send({});expect(reply.status).toBe(403);
  });
  it('pins Apr and Jul to their exact effective rule versions and handles idempotent replay',async()=>{
+  const first=await post('/runs',{period:'2023-04',payDate:'2023-04-28'},'payroll-april-001');expect(first.status).toBe(201);expect(first.body.taxVersionId).toBe('demo-2023-a');
+  const again=await post('/runs',{period:'2023-04',payDate:'2023-04-28'},'payroll-april-001');expect(again.body).toEqual(first.body);
+  expect((await post('/runs',{period:'2023-05',payDate:'2023-05-28'},'payroll-april-001')).status).toBe(409);
+  expect((await post('/runs',{period:'2023-04',payDate:'2023-04-28'},'payroll-april-002')).status).toBe(409);
+  const july=await post('/runs',{period:'2023-07',payDate:'2023-07-01'},'payroll-july-001');expect(july.body.taxVersionId).toBe('demo-2023-b');
+  const run=await request(host).get(base+'/runs/'+first.body.runId).set('Authorization','Bearer '+token);expect(run.body.slips).toHaveLength(4);
+  for(const slip of run.body.slips)expect(slip.snapshot_sha256).toBe(hash(canonical(slip.snapshot)));
+  const original=JSON.stringify(run.body.slips);
+  await post('/runs/'+first.body.runId+'/finalize',{});
+  const patch=await request(host).patch(base+'/employees/emp-amara').set('Authorization','Bearer '+token).send({grossRwf:'999999'});expect(patch.status).toBe(200);
+  const newRules=await post('/versions',{effectiveFrom:'2024-01-01',label:'Future illustrative rules',rules:DEMO_RULES_B});expect(newRules.status).toBe(201);
+  const after=await request(host).get(base+'/runs/'+first.body.runId).set('Authorization','Bearer '+token);expect(JSON.stringify(after.body.slips)).toBe(original);
+  expect(after.body.run.status).toBe('FINALIZED');
