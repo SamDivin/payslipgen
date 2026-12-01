@@ -46,6 +46,9 @@ describe('Version-pinned payroll lifecycle',()=>{
   expect((await post('/runs',{period:'2023-09',payDate:'2023-02-30'},'bad-date-0001')).status).toBe(400);
   expect((await post('/runs',{period:'2022-01',payDate:'2022-01-28'},'old-date-0001')).status).toBe(422);
   const replies=await Promise.all([1,2].map(i=>post('/runs',{period:'2023-10',payDate:'2023-10-28'},'concurrent-oct-'+i)));expect(replies.map(r=>r.status).sort()).toEqual([201,409]);
+  for(const bands of [[],[{upTo:'abc',rate:'0.1'},{upTo:null,rate:'0.3'}],[{upTo:'60000',rate:'bad'},{upTo:null,rate:'0.3'}]]) {
+    const malformed=await post('/versions',{effectiveFrom:'2025-01-01',label:'Malformed rules',rules:{...DEMO_RULES_A,bands}});expect(malformed.status).toBe(400);expect(malformed.body.error).toBe('VALIDATION_ERROR');
+  }
   const bad=await post('/versions',{effectiveFrom:'2025-01-01',label:'Bad bands',rules:{...DEMO_RULES_A,bands:[{upTo:'200',rate:'0.5'},{upTo:'100',rate:'0.5'}]}});expect(bad.status).toBe(400);
  });
 });
